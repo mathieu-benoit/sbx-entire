@@ -58,31 +58,35 @@ provides:
 # (2.29+, which Entire needs) is part of the platform floor.
 
 capabilities:
-  # Everything here is runtime: the overlay is built on the host, so no
-  # install phase is granted. The CLI talks to the web app (entire.com),
-  # the API and auth hosts (entire.io), and per-region "cell" hosts for
-  # data and auth (e.g. us.auth.entire.io, core.us.entire.io,
-  # aws-us-east-2.api.entire.io). A wildcard matches one label, so each
-  # nesting depth seen in the CLI is listed. Pushing checkpoints to your
-  # git remote (github.com, ...) is the composition's business, not this
-  # kit's.
-  - type: com.docker.sandbox/network-policy@1
+  # Login never happens in here. The user logs in to Entire on the host and
+  # stores the token with `sbx secret set-custom` (see README.md): the sandbox
+  # gets a placeholder in ENTIRE_TOKEN, and the proxy puts the real token on
+  # requests to the hosts below. So the agent cannot read the token, but it can
+  # still use it, and this policy is what bounds that use:
+  #   - reads only, plus creating a dispatch;
+  #   - no POST to the auth hosts, which would mint new credentials (service
+  #     account secrets) that the sandbox could read, or complete a login
+  #     whose real token would land in the sandbox;
+  #   - no auth.entire.io, where `entire login` starts.
+  # Bounded entries must name hosts literally, so the regions are listed.
+  # Recording checkpoints needs none of this. Pushing them to your git remote
+  # (github.com, ...) is the composition's business, not this kit's.
+  - type: com.docker.sandbox/network-policy@2
     config:
       runtime:
         allow:
-          - entire.com:443
-          - entire.io:443
-          - auth.entire.io:443
-          - "*.entire.io:443"
-          - "*.auth.entire.io:443"
-          - "*.api.entire.io:443"
-          - "*.us.entire.io:443"
-          - "*.eu.entire.io:443"
-
-  # `entire login` opens a browser for its device flow; printing the URL
-  # is an acceptable fallback, so this is optional.
-  - type: com.docker.sandbox/open-url@1
-    optional: true
+          - hosts: [us.auth.entire.io, eu.auth.entire.io]
+            methods: [GET, HEAD]
+            paths: [/api/v1/**]
+          - hosts: &cells
+              - aws-us-east-2.api.entire.io
+              - aws-eu-central-1.api.entire.io
+              - aws-eu-west-1.api.entire.io
+            methods: [GET, HEAD]
+            paths: [/api/v1/**]
+          - hosts: *cells
+            methods: [POST]
+            paths: [/api/v1/me/dispatches]
 
   # Startup, not install: the workspace is mounted and its .git exists by
   # then, and a startup hook must tolerate re-running.
@@ -182,11 +186,17 @@ capabilities:
           `search`, `recall`, `replay`, `review`, `teach`, `session-handoff`,
           `session-to-skill`, `session-crosslink`, `address-findings`, `using-entire`.
           Prefer them over reading raw history when asked why code exists.
-        - `entire search`, `entire activity` and `entire dispatch` need the repository
-          published to Entire and `entire login` completed; capturing checkpoints and
-          local `entire explain` do not.
-        - Egress is limited to Entire's own hosts. Pushing checkpoints goes through
-          the repository's git remote, which this kit does not open.
+        - Never run `entire login` here, and never ask the user to approve one: it is
+          blocked. If `ENTIRE_TOKEN` is set, the user has connected their account from
+          the host. Its value is a placeholder that the sandbox proxy swaps for the
+          real token, so `entire search`, `entire activity`, `entire recap` and
+          `entire dispatch` work for repositories published to Entire. If it is not
+          set, those commands are unavailable: say so and carry on. Capturing
+          checkpoints and local `entire explain` need no account.
+        - Access to Entire is read-only, apart from creating a dispatch. Other changes,
+          such as resolving review findings, return 403: ask the user to make them on
+          the host. Pushing checkpoints goes through the repository's git remote,
+          which this kit does not open.
 
   - type: com.docker.sandbox/agent-context@2
     optional: true
