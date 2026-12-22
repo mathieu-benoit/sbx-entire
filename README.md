@@ -14,10 +14,14 @@ A [sandbox kit](https://github.com/docker/sandbox-kit-spec) (`kind: mixin`) that
 
 ## Use
 
-```powershell
-# compose onto an agent workload / agent mixin
-sbx run <workload> --kit ./sbx-entire .
+The kit is published for `linux/amd64` and `linux/arm64`. Layer it onto an agent kit, from the
+project directory you want to mount:
+
+```sh
+sbx run claude --kit ghcr.io/mathieu-benoit/sbx-entire:latest .
 ```
+
+Or from a clone of this repository: `sbx run claude --kit <path-to-clone> .`
 
 Entire records sessions of an agent, so pair it with one (for example `claude-mixin` on a
 shell base). Skills are optional capabilities: they land only where an agent kit declares
@@ -74,5 +78,6 @@ docker buildx build --builder kit-builder . -f entire.yaml -t entire:0.14.1 \
 kit-tck validate --layout layout 0.14.1
 ```
 
-Publish with the same build plus `--platform linux/amd64,linux/arm64 --provenance=mode=min --push`.
-The Dockerfile uses `dhi.io/debian-base:trixie-dev` as the build stage, as the spec's examples do.
+The [`publish-kit`](.github/workflows/publish-kit.yaml) workflow builds the kit for both platforms and
+checks it with `kit-tck` on every pull request that changes it, and publishes `:latest` when the
+change reaches `main`.

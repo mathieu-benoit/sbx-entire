@@ -2,8 +2,9 @@
 # Overlay: the two Entire release binaries and the entireio/skills bundle,
 # staged under /out and copied onto scratch so they land on any base. Both
 # binaries are static Go builds published per architecture under the GOARCH
-# name, which is what TARGETARCH carries.
-FROM dhi.io/debian-base:trixie-dev AS build
+# name, which is what TARGETARCH carries. The build stage is a public image so
+# CI needs no registry login (dhi.io does); none of it reaches the overlay.
+FROM debian:trixie-slim AS build
 ARG TARGETARCH
 ARG ENTIRE_VERSION
 ARG SKILLS_REF
