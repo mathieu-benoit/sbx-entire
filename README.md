@@ -44,7 +44,10 @@ changes it:
 - git hooks in `.git/hooks` (`prepare-commit-msg`, `commit-msg`, `post-commit`,
   `post-rewrite`, `pre-push`)
 - the agent's hooks, e.g. `.claude/settings.json`
-- `.entire/` with settings in `settings.local.json` (`--local`, so nothing to commit)
+- `.entire/`, with settings in `settings.local.json` (`--local`), which Entire git-ignores
+
+The agent's hook file and `.entire/.gitignore` are not ignored, so `git status` shows them as
+new or modified files. Commit them to share the setup, or leave them out.
 
 It is skipped outside a git repository (`entire enable --yes` would otherwise `git init` and
 commit). Re-running is idempotent.
