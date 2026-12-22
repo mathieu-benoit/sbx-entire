@@ -1,6 +1,6 @@
 name: publish-kit
 
-# Builds the Entire kit at the root of this repository and publishes it to
+# Builds the Entire kit in kit/ and publishes it to
 # ghcr.io/<owner>/sbx-entire:latest, then validates it with kit-tck.
 #
 #   pull request                nothing pushed: built to a local OCI layout, checked with kit-tck
@@ -8,20 +8,18 @@ name: publish-kit
 #   manual run elsewhere        build only
 #
 # Run the published kit with:
-#   sbx run claude --kit ghcr.io/<owner>/sbx-entire:latest .
+#   sbx run claude --kit ghcr.io/<owner>/sbx-entire:latest --kit-arg agent=claude-code .
 
 on:
   pull_request:
     paths:
-      - "entire.yaml"
-      - "entire.dockerfile"
+      - "kit/**"
       - ".github/workflows/publish-kit.yaml"
   push:
     branches:
       - main
     paths:
-      - "entire.yaml"
-      - "entire.dockerfile"
+      - "kit/**"
       - ".github/workflows/publish-kit.yaml"
   workflow_dispatch:
 
@@ -93,8 +91,8 @@ jobs:
       - name: Build${{ steps.meta.outputs.publish == 'true' && ' and push' || '' }}
         uses: docker/build-push-action@v7
         with:
-          context: .
-          file: entire.yaml
+          context: kit
+          file: kit/entire.yaml
           platforms: linux/amd64,linux/arm64
           provenance: mode=min
           sbom: false

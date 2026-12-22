@@ -18,10 +18,17 @@ The kit is published for `linux/amd64` and `linux/arm64`. Layer it onto an agent
 project directory you want to mount:
 
 ```sh
-sbx run claude --kit ghcr.io/mathieu-benoit/sbx-entire:latest .
+sbx run claude --kit ghcr.io/mathieu-benoit/sbx-entire:latest --kit-arg agent=claude-code .
 ```
 
-Or from a clone of this repository: `sbx run claude --kit <path-to-clone> .`
+`agent` tells Entire which agent's sessions to record, so it has to match the agent you run.
+`claude-code` is the default; for another agent, pass its value from [Args](#args).
+
+Or from a clone of this repository:
+
+```sh
+sbx run claude --kit <path-to-clone>/kit --kit-arg agent=claude-code .
+```
 
 Entire records sessions of an agent, so pair it with one (for example `claude-mixin` on a
 shell base). Skills are optional capabilities: they land only where an agent kit declares
@@ -114,8 +121,8 @@ What this protects, and what it doesn't:
 
 ```sh
 docker buildx create --name kit-builder --driver docker-container --bootstrap   # once
-docker buildx build --builder kit-builder . -f entire.yaml --output type=cacheonly   # validate + build
-docker buildx build --builder kit-builder . -f entire.yaml -t entire:0.14.1 \
+docker buildx build --builder kit-builder kit -f kit/entire.yaml --output type=cacheonly   # validate + build
+docker buildx build --builder kit-builder kit -f kit/entire.yaml -t entire:0.14.1 \
   --output type=oci,dest=layout,tar=false
 kit-tck validate --layout layout 0.14.1
 ```
