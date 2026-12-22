@@ -1,0 +1,195 @@
+# syntax=docker/sandbox-kit:3
+# Entire (https://entire.com) as a MIXIN: the `entire` CLI, the Entire
+# Skills for the agent, the egress the CLI needs, and — optionally — the
+# `entire enable` step that installs its git and agent hooks in the
+# workspace repository. Layer it onto any agent workload or agent mixin
+# (e.g. claude-mixin): Entire records the sessions that agent runs.
+schemaVersion: "3"
+displayName: Entire
+description: >-
+  The Entire CLI (session checkpoints for AI coding agents) plus the
+  entireio/skills bundle (explain, recall, replay, review, search, ...),
+  Entire's egress, and an optional `entire enable` that wires its hooks
+  into the workspace repository at startup.
+sourceUrl: https://github.com/entireio/cli
+licenses: [MIT]
+
+kind: mixin
+version: "${{ kit.args.version }}"
+
+args:
+  context_delivery:
+    default: progressive
+    enum: [progressive, inline]
+    description: How the agent reads this Kit's guidance
+  version:
+    default: "0.14.1"
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: Entire CLI release to install (stable channel)
+    buildArg: ENTIRE_VERSION
+  skillsRef:
+    default: "e0cb36e41fca79d44a1a8a4dfa5b883530be5d7a"
+    pattern: '^[0-9a-f]{40}$'
+    description: entireio/skills commit whose skills are bundled
+    buildArg: SKILLS_REF
+  # What `entire enable` does when the sandbox starts. `off` installs the
+  # CLI and skills only; run `entire enable` yourself when you want it.
+  enable:
+    default: auto
+    enum: [auto, "off"]
+    description: Run `entire enable` in the workspace repository at startup
+    env: ENTIRE_KIT_ENABLE
+  agent:
+    default: claude-code
+    enum: [claude-code, codex, opencode, cursor, copilot-cli, factoryai-droid, pi, antigravity]
+    description: Agent Entire installs its hooks for
+    env: ENTIRE_KIT_AGENT
+  telemetry:
+    default: "false"
+    enum: ["true", "false"]
+    description: Allow Entire's anonymous usage analytics
+    env: ENTIRE_KIT_TELEMETRY
+
+provides:
+  - "entire@${{ kit.args.version }}"
+  - "git-remote-entire@${{ kit.args.version }}"
+
+# No requires: the overlay is two static binaries plus skill text. `git`
+# (2.29+, which Entire needs) is part of the platform floor.
+
+capabilities:
+  # Everything here is runtime: the overlay is built on the host, so no
+  # install phase is granted. The CLI talks to the web app (entire.com),
+  # the API and auth hosts (entire.io), and per-region "cell" hosts for
+  # data and auth (e.g. us.auth.entire.io, core.us.entire.io,
+  # aws-us-east-2.api.entire.io). A wildcard matches one label, so each
+  # nesting depth seen in the CLI is listed. Pushing checkpoints to your
+  # git remote (github.com, ...) is the composition's business, not this
+  # kit's.
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - entire.com:443
+          - entire.io:443
+          - auth.entire.io:443
+          - "*.entire.io:443"
+          - "*.auth.entire.io:443"
+          - "*.api.entire.io:443"
+          - "*.us.entire.io:443"
+          - "*.eu.entire.io:443"
+
+  # `entire login` opens a browser for its device flow; printing the URL
+  # is an acceptable fallback, so this is optional.
+  - type: com.docker.sandbox/open-url@1
+    optional: true
+
+  # Startup, not install: the workspace is mounted and its .git exists by
+  # then, and a startup hook must tolerate re-running.
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: |
+            set -u
+            [ "${ENTIRE_KIT_ENABLE:-auto}" = auto ] || exit 0
+            cd "${WORKSPACE_DIR:-.}" 2>/dev/null || exit 0
+            # `entire enable --yes` initialises git and makes a commit when
+            # the directory is not a repository; never let a sandbox do that.
+            git rev-parse --is-inside-work-tree >/dev/null 2>&1 || {
+              echo "entire: ${WORKSPACE_DIR:-.} is not a git repository; skipping enable"
+              exit 0
+            }
+            # --local keeps Entire's settings in .entire/settings.local.json
+            # (git-ignored) rather than a file you would commit. A failure
+            # must not fail the boot.
+            entire enable --yes --local \
+              --agent "${ENTIRE_KIT_AGENT:-claude-code}" \
+              --telemetry="${ENTIRE_KIT_TELEMETRY:-false}" \
+              || echo "entire: enable failed (output above); run it manually"
+          user: agent
+          env: [WORKSPACE_DIR, ENTIRE_KIT_ENABLE, ENTIRE_KIT_AGENT, ENTIRE_KIT_TELEMETRY]
+          description: Enable Entire in the workspace git repository
+
+  # The Entire Skills (entireio/skills). Optional: they need an agent kit
+  # that declares agent-skills@1 as the discovery destination, and the CLI
+  # is useful without them.
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    name: Entire explain
+    config: {path: /usr/share/entire-skills/explain}
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    name: Entire what-happened
+    config: {path: /usr/share/entire-skills/what-happened}
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    name: Entire search
+    config: {path: /usr/share/entire-skills/search}
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    name: Entire recall
+    config: {path: /usr/share/entire-skills/recall}
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    name: Entire replay
+    config: {path: /usr/share/entire-skills/replay}
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    name: Entire review
+    config: {path: /usr/share/entire-skills/review}
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    name: Entire teach
+    config: {path: /usr/share/entire-skills/teach}
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    name: Entire session-handoff
+    config: {path: /usr/share/entire-skills/session-handoff}
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    name: Entire session-to-skill
+    config: {path: /usr/share/entire-skills/session-to-skill}
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    name: Entire session-crosslink
+    config: {path: /usr/share/entire-skills/session-crosslink}
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    name: Entire address-findings
+    config: {path: /usr/share/entire-skills/address-findings}
+  - type: com.docker.sandbox/agent-skill@1
+    optional: true
+    name: Entire using-entire
+    config: {path: /usr/share/entire-skills/using-entire}
+
+  # Accept one context version through runtime policy, or skip both.
+  # Accepting both conflicts; optionality does not express alternatives.
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config: &agent-context
+      content: |
+        ## Entire
+
+        The `entire` CLI is installed (`entire version`). Entire records AI coding
+        sessions in this repository as checkpoints, through git hooks and the
+        agent's own hooks, so history can be explained, searched, recalled and
+        handed off.
+
+        - If `.entire/` exists in the workspace, Entire is enabled: checkpoints are
+          created as you work and commits are linked to the session that made them.
+          Otherwise run `entire enable --agent <agent>` in the repository root.
+        - The Entire Skills are installed for the agent: `explain`, `what-happened`,
+          `search`, `recall`, `replay`, `review`, `teach`, `session-handoff`,
+          `session-to-skill`, `session-crosslink`, `address-findings`, `using-entire`.
+          Prefer them over reading raw history when asked why code exists.
+        - `entire search`, `entire activity` and `entire dispatch` need the repository
+          published to Entire and `entire login` completed; capturing checkpoints and
+          local `entire explain` do not.
+        - Egress is limited to Entire's own hosts. Pushing checkpoints goes through
+          the repository's git remote, which this kit does not open.
+
+  - type: com.docker.sandbox/agent-context@2
+    optional: true
+    config:
+      <<: *agent-context
+      delivery: ${{ kit.args.context_delivery }}
