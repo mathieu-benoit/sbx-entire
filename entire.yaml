@@ -103,6 +103,16 @@ capabilities:
               echo "entire: ${WORKSPACE_DIR:-.} is not a git repository; skipping enable"
               exit 0
             }
+            # Without a git identity, `entire enable` asks for an Entire login
+            # and fails, and sbx does not pass on your global identity. Supply
+            # a stand-in for this command only; no git config is written.
+            n=${GIT_CONFIG_COUNT:-0}
+            for kv in "user.name=Entire sandbox" "user.email=entire@sandbox.invalid"; do
+              git config --get "${kv%%=*}" >/dev/null 2>&1 && continue
+              export "GIT_CONFIG_KEY_$n=${kv%%=*}" "GIT_CONFIG_VALUE_$n=${kv#*=}"
+              n=$((n + 1))
+              export GIT_CONFIG_COUNT=$n
+            done
             # --local keeps Entire's settings in .entire/settings.local.json
             # (git-ignored) rather than a file you would commit. A failure
             # must not fail the boot.

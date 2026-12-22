@@ -71,7 +71,8 @@ in on your host instead, and let the sandbox proxy add the token to requests:
 
 1. On the host, [install Entire](https://docs.entire.com/installation) and run `entire login`.
 2. Run `entire auth status` to see your login server: `us.auth.entire.io` or `eu.auth.entire.io`.
-3. Store the token source, with the placeholder for that server:
+3. **Before creating the sandbox**, store the token source, with the placeholder for that server.
+   A sandbox that already exists doesn't get `ENTIRE_TOKEN`; recreate it.
 
    ```sh
    sbx secret set-custom --env ENTIRE_TOKEN --header Authorization \
@@ -83,13 +84,13 @@ in on your host instead, and let the sandbox proxy add the token to requests:
    Placeholder for `us.auth.entire.io`:
 
    ```text
-   eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL3VzLmF1dGguZW50aXJlLmlvIiwiYXVkIjoiaHR0cHM6Ly91cy5hdXRoLmVudGlyZS5pbyIsInN1YiI6InNieC1wbGFjZWhvbGRlciIsImhhbmRsZSI6InNieC1wbGFjZWhvbGRlciIsImhvbWVfanVyaXNkaWN0aW9uIjoidXMiLCJleHAiOjQxMDI0NDQ4MDB9.c2J4LXBsYWNlaG9sZGVyLW5vdC1hLXRva2Vu
+   eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJodHRwczovL3VzLmF1dGguZW50aXJlLmlvIiwiaG9tZV9qdXJpc2RpY3Rpb24iOiJ1cyJ9.c2J4LXBsYWNlaG9sZGVy
    ```
 
    Placeholder for `eu.auth.entire.io`:
 
    ```text
-   eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2V1LmF1dGguZW50aXJlLmlvIiwiYXVkIjoiaHR0cHM6Ly9ldS5hdXRoLmVudGlyZS5pbyIsInN1YiI6InNieC1wbGFjZWhvbGRlciIsImhhbmRsZSI6InNieC1wbGFjZWhvbGRlciIsImhvbWVfanVyaXNkaWN0aW9uIjoiZXUiLCJleHAiOjQxMDI0NDQ4MDB9.c2J4LXBsYWNlaG9sZGVyLW5vdC1hLXRva2Vu
+   eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJodHRwczovL2V1LmF1dGguZW50aXJlLmlvIiwiaG9tZV9qdXJpc2RpY3Rpb24iOiJldSJ9.c2J4LXBsYWNlaG9sZGVy
    ```
 
 The placeholders are not secrets. Entire only accepts a token shaped like a JWT, so each one is a
@@ -104,6 +105,9 @@ What this protects, and what it doesn't:
 - Everything else is refused by the kit's network policy, including creating service account secrets.
   Skills that write to Entire, such as `address-findings`, can't finish their changes. Another kit
   that opens Entire's hosts would widen this.
+- A refused request shows up in `sbx policy approval ls` on your host. Don't approve one for
+  `auth.entire.io`, or a POST to `us.auth.entire.io` or `eu.auth.entire.io`: that would let a real
+  token into the sandbox.
 - Only the US and EU servers are covered. `entire://` git remotes are not supported.
 
 ## Build and verify
